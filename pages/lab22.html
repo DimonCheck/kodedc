@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="ru">
+
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KodeDC — Сборка Buildroot</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Развёртывание Samba AD DC между двумя Debian 12 — KodeDC</title>
     <style>
+        /* ===== ГЛОБАЛЬНЫЕ СТИЛИ ===== */
         * {
             margin: 0;
             padding: 0;
@@ -13,290 +14,797 @@
         }
 
         body {
-            background: #0b0b0b;
-            color: #e0e0e0;
-            font-family: 'Inter', sans-serif;
-            padding: 2.5rem 1.5rem;
-            display: flex;
-            justify-content: center;
-            background-image:
-                radial-gradient(circle at 20% 30%, rgba(180, 20, 20, 0.04) 0%, transparent 50%),
-                radial-gradient(circle at 80% 70%, rgba(200, 50, 50, 0.02) 0%, transparent 40%);
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #0a0c14;
+            color: #e2e8f0;
             min-height: 100vh;
+            padding: 1.5rem;
+            background-image:
+                repeating-linear-gradient(90deg,
+                    rgba(0, 255, 100, 0.03) 0px,
+                    rgba(0, 200, 255, 0.02) 20px,
+                    rgba(0, 255, 150, 0.03) 40px,
+                    rgba(0, 255, 200, 0.01) 60px),
+                repeating-linear-gradient(0deg,
+                    rgba(255, 255, 255, 0.01) 0px,
+                    rgba(0, 255, 100, 0.02) 2px,
+                    transparent 4px,
+                    transparent 40px),
+                radial-gradient(circle at 15% 20%, rgba(0, 255, 100, 0.06) 0%, transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(0, 200, 255, 0.06) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(0, 255, 150, 0.03) 0%, transparent 50%),
+                #0a0c14;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg,
+                    transparent,
+                    #00ff88,
+                    #00ccff,
+                    #00ff66,
+                    transparent);
+            background-size: 300% 100%;
+            animation: neonLine 4s ease-in-out infinite;
+            z-index: 9999;
+        }
+
+        @keyframes neonLine {
+
+            0%,
+            100% {
+                background-position: 0% 0%;
+            }
+            50% {
+                background-position: 100% 0%;
+            }
         }
 
         .container {
-            max-width: 1000px;
-            width: 100%;
-            background: rgba(16, 16, 16, 0.85);
-            backdrop-filter: blur(4px);
-            border-radius: 32px;
-            padding: 2.8rem 3rem;
-            border: 1px solid rgba(200, 30, 30, 0.08);
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(10, 12, 20, 0.75);
+            backdrop-filter: blur(8px);
+            border-radius: 36px;
+            padding: 2rem 2.5rem;
+            border: 1px solid rgba(0, 255, 100, 0.15);
+            box-shadow: 0 0 60px rgba(0, 255, 100, 0.04);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            border-radius: 38px;
+            background: conic-gradient(from 0deg,
+                    transparent,
+                    rgba(0, 255, 100, 0.1),
+                    rgba(0, 200, 255, 0.1),
+                    rgba(0, 255, 150, 0.1),
+                    transparent);
+            z-index: -1;
+            animation: rotateBorder 8s linear infinite;
+        }
+
+        @keyframes rotateBorder {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
         }
 
         /* ===== ШАПКА ===== */
-        .header {
+        .page-header {
             display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid rgba(200, 30, 30, 0.08);
-            padding-bottom: 1.2rem;
-            margin-bottom: 2rem;
             flex-wrap: wrap;
-            gap: 0.6rem;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 1rem 0 1.5rem 0;
+            border-bottom: 1px solid rgba(0, 255, 100, 0.08);
+            margin-bottom: 2rem;
         }
 
-        .logo {
+        .page-header h1 {
             font-size: 2rem;
             font-weight: 800;
-            letter-spacing: 1px;
-        }
-        .logo span {
-            color: #cc2233;
-        }
-
-        .badge {
-            background: rgba(200, 30, 30, 0.08);
-            border: 1px solid rgba(200, 30, 30, 0.12);
-            border-radius: 40px;
-            padding: 0.3rem 1.2rem;
-            font-size: 0.7rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            color: #999;
+            background: linear-gradient(135deg, #00ff88, #00ccff, #00ff66);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 40px rgba(0, 255, 100, 0.15);
         }
 
-        /* ===== ЗАГОЛОВОК ===== */
-        h1 {
-            font-size: 2.2rem;
-            font-weight: 700;
-            margin-bottom: 0.3rem;
-            letter-spacing: -0.5px;
-        }
-        h1 span {
-            color: #cc2233;
-        }
-
-        .sub {
-            color: #888;
-            font-size: 0.95rem;
-            margin-bottom: 2rem;
-            border-left: 3px solid #cc2233;
-            padding-left: 1rem;
-        }
-
-        /* ===== СЕКЦИИ ===== */
-        .step {
-            margin-bottom: 2.2rem;
-            border-bottom: 1px solid rgba(255,255,255,0.03);
-            padding-bottom: 1.8rem;
-        }
-        .step:last-child {
-            border-bottom: none;
-            margin-bottom: 0;
-        }
-
-        .step-title {
-            font-size: 1.1rem;
-            font-weight: 600;
-            display: flex;
+        .page-header .back-link {
+            display: inline-flex;
             align-items: center;
-            gap: 0.6rem;
+            gap: 0.5rem;
+            color: #88ddbb;
+            text-decoration: none;
+            padding: 0.5rem 1.2rem;
+            border: 1px solid rgba(0, 255, 100, 0.2);
+            border-radius: 40px;
+            transition: 0.25s ease;
+            font-size: 0.9rem;
+        }
+
+        .page-header .back-link:hover {
+            background: rgba(0, 255, 100, 0.06);
+            border-color: rgba(0, 255, 100, 0.4);
+            color: #ccffee;
+            transform: translateY(-2px);
+        }
+
+        /* ===== КОНТЕНТ ===== */
+        .content {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .content>p {
+            color: #99aacd;
+            line-height: 1.6;
             margin-bottom: 0.8rem;
-            color: #e8e8e8;
         }
-        .step-title .num {
-            background: rgba(200, 30, 30, 0.12);
-            color: #cc2233;
-            font-weight: 700;
-            font-size: 0.8rem;
-            padding: 0.1rem 0.6rem;
+
+        .section {
+            background: rgba(255, 255, 255, 0.02);
             border-radius: 20px;
-            border: 1px solid rgba(200,30,30,0.06);
+            padding: 1.8rem 2rem;
+            border: 1px solid rgba(0, 255, 100, 0.06);
+            transition: 0.3s ease;
         }
 
-        .desc {
-            color: #aaa;
-            font-size: 0.95rem;
-            margin-bottom: 0.6rem;
+        .section:hover {
+            border-color: rgba(0, 255, 100, 0.15);
+            background: rgba(0, 255, 100, 0.02);
         }
 
-        /* ===== БЛОКИ КОДА ===== */
-        .code-block {
-            background: #0e0e0e;
-            border: 1px solid #1e1e1e;
-            border-radius: 16px;
-            padding: 1.2rem 1.5rem;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.85rem;
+        .section-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #00ff88;
+            margin-bottom: 0.8rem;
+            text-shadow: 0 0 20px rgba(0, 255, 100, 0.05);
+        }
+
+        .section p {
+            color: #99aacd;
+            line-height: 1.6;
+            margin-bottom: 0.8rem;
+        }
+
+        .section ul {
+            color: #99aacd;
+            margin-left: 1.5rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .section ul li {
+            margin-bottom: 0.3rem;
+        }
+
+        .command {
+            background: #0d1117;
+            padding: 1rem 1.2rem;
+            border-radius: 14px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.9rem;
+            color: #00ff88;
+            border-left: 3px solid #00ff88;
             overflow-x: auto;
-            color: #d4d4d4;
+            margin: 0.5rem 0 1rem 0;
             white-space: pre-wrap;
             word-break: break-word;
-            line-height: 1.6;
         }
 
-        .code-block .cmd {
-            color: #cc2233;
+        .config {
+            background: #0d1117;
+            padding: 1.2rem 1.5rem;
+            border-radius: 14px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.85rem;
+            color: #ccffee;
+            border-left: 3px solid #00ccff;
+            overflow-x: auto;
+            margin: 0.5rem 0 1rem 0;
+            white-space: pre-wrap;
+            word-break: break-word;
         }
 
-        .code-block .comment {
-            color: #666;
-            font-style: italic;
+        .note {
+            background: rgba(255, 193, 7, 0.08);
+            border-left: 5px solid #ffc107;
+            padding: 1rem 1.2rem;
+            border-radius: 12px;
+            margin: 1rem 0;
+            color: #ccddbb;
         }
 
-        .code-block .path {
-            color: #e6b450;
+        .warning {
+            background: rgba(220, 53, 69, 0.08);
+            border-left: 5px solid #dc3545;
+            padding: 1rem 1.2rem;
+            border-radius: 12px;
+            margin: 1rem 0;
+            color: #ff9999;
         }
 
-        .code-block .warn {
-            color: #e6b450;
+        .success {
+            background: rgba(76, 175, 80, 0.08);
+            border-left: 5px solid #4caf50;
+            padding: 1rem 1.2rem;
+            border-radius: 12px;
+            margin: 1rem 0;
+            color: #88dd99;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0.8rem 0 1rem 0;
+            font-size: 0.9rem;
+        }
+
+        table th,
+        table td {
+            border: 1px solid rgba(0, 255, 100, 0.12);
+            padding: 0.6rem 0.8rem;
+            text-align: left;
+            color: #99aacd;
+        }
+
+        table th {
+            background: rgba(0, 255, 100, 0.05);
+            color: #ccffee;
             font-weight: 600;
         }
 
-        .code-block .highlight {
-            color: #fff;
-            font-weight: 500;
+        .back-to-top {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: rgba(0, 255, 100, 0.1);
+            border: 1px solid rgba(0, 255, 100, 0.2);
+            color: #00ff88;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            transition: 0.3s ease;
+            backdrop-filter: blur(8px);
+            font-size: 1.2rem;
         }
 
-        .code-block .hl-red {
-            color: #cc2233;
+        .back-to-top:hover {
+            background: rgba(0, 255, 100, 0.15);
+            border-color: #00ff88;
+            transform: translateY(-3px);
         }
 
-        /* ===== ПРЕДУПРЕЖДЕНИЕ ===== */
-        .warning-box {
-            background: rgba(200, 30, 30, 0.04);
-            border-left: 4px solid #cc2233;
-            border-radius: 8px;
-            padding: 0.8rem 1.2rem;
-            margin: 1.2rem 0 0.8rem 0;
-            font-size: 0.92rem;
-            color: #bbb;
-        }
-        .warning-box strong {
-            color: #cc2233;
+        /* ===== ФУТЕР ===== */
+        .footer {
+            margin-top: 3rem;
+            padding: 1.5rem;
+            text-align: center;
+            border-top: 1px solid rgba(0, 255, 100, 0.04);
+            color: #445566;
+            font-size: 0.9rem;
         }
 
-        /* ===== ДОПОЛНИТЕЛЬНО ===== */
-        .extra-block {
-            margin-top: 2rem;
-            padding-top: 1.5rem;
-            border-top: 1px solid rgba(255,255,255,0.03);
+        .footer .highlight {
+            color: #77cc99;
         }
 
         /* ===== АДАПТИВ ===== */
-        @media (max-width: 700px) {
+        @media (max-width: 768px) {
             .container {
-                padding: 1.5rem;
+                padding: 1.2rem;
             }
-            h1 {
-                font-size: 1.6rem;
-            }
-            .code-block {
-                font-size: 0.75rem;
-                padding: 1rem;
-            }
-            .logo {
-                font-size: 1.5rem;
-            }
-            .header {
+            .page-header {
                 flex-direction: column;
                 align-items: flex-start;
+                gap: 0.8rem;
             }
+            .page-header h1 {
+                font-size: 1.6rem;
+            }
+            .section {
+                padding: 1.2rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 0.8rem;
+            }
+            .container {
+                padding: 1rem;
+            }
+            .command,
+            .config {
+                font-size: 0.75rem;
+            }
+        }
+
+        ::selection {
+            background: #00ff88;
+            color: #0a0c14;
         }
     </style>
 </head>
+
 <body>
 
-<div class="container">
+    <div class="container">
 
-    <!-- ===== ШАПКА ===== -->
-    <div class="header">
-        <div class="logo">Kode<span>DC</span></div>
-        <div class="badge">Buildroot · 2024.11.2</div>
-    </div>
+        <!-- ===== ШАПКА ===== -->
+        <header class="page-header">
+            <h1>🖥️ Развёртывание Samba AD DC между двумя Debian 12</h1>
+            <!--<a href="../KodeDC.html" class="back-link">← К оглавлению</a>-->
+        </header>
 
-    <!-- ===== ЗАГОЛОВОК ===== -->
-    <h1>📋 Полный список команд</h1>
-    <div class="sub">до начала сборки</div>
+        <!-- ===== КОНТЕНТ ===== -->
+        <div class="content">
 
-    <!-- ===== ШАГ 1 ===== -->
-    <div class="step">
-        <div class="step-title">
-            <span class="num">1</span> Подготовка системы (установка зависимостей)
-        </div>
-        <div class="code-block">
-            <span class="cmd">sudo apt update</span>
-            <span class="cmd">sudo apt install -y</span> build-essential binutils rsync wget \
-            libncurses-dev libelf-dev libssl-dev file cpio unzip bzip2 flex bison
-        </div>
-    </div>
+            <p>
+                Пошаговая инструкция по созданию контроллера домена Samba AD DC на Debian 12 и подключению к нему второго Debian 12-клиента в VirtualBox. Материал составлен по фактическим шагам настройки и включает исправления типичных ошибок.
+            </p>
 
-    <!-- ===== ШАГ 2 ===== -->
-    <div class="step">
-        <div class="step-title">
-            <span class="num">2</span> Скачивание и распаковка Buildroot
-        </div>
-        <div class="code-block">
-            <span class="cmd">cd ~</span>
-            <span class="cmd">wget</span> http://buildroot.org/downloads/buildroot-2024.11.2.tar.gz
-            <span class="cmd">tar -xf</span> buildroot-2024.11.2.tar.gz
-            <span class="cmd">cd</span> buildroot-2024.11.2
-        </div>
-    </div>
+            <!-- ===== ИСХОДНЫЕ ДАННЫЕ ===== -->
+            <div class="section">
+                <div class="section-title">📋 Исходные данные</div>
 
-    <!-- ===== ШАГ 3 ===== -->
-    <div class="step">
-        <div class="step-title">
-            <span class="num">3</span> Создание конфигурации (обход ошибки с терминалом)
-        </div>
+                <table>
+                    <tr>
+                        <th>Роль</th>
+                        <th>Имя хоста</th>
+                        <th>IP-адрес</th>
+                        <th>Домен</th>
+                    </tr>
+                    <tr>
+                        <td>Контроллер домена (DC)</td>
+                        <td><code>dc1.samdom.example.com</code></td>
+                        <td><code>192.168.99.1/24</code></td>
+                        <td><code>samdom.example.com</code> (NetBIOS <code>SAMDOM</code>)</td>
+                    </tr>
+                    <tr>
+                        <td>Клиент</td>
+                        <td><code>client1.samdom.example.com</code></td>
+                        <td><code>192.168.99.2/24</code></td>
+                        <td>—</td>
+                    </tr>
+                </table>
 
-        <div class="warning-box">
-            <strong>⚠️ Важно:</strong> Если у тебя не открывался <code>make menuconfig</code> из-за маленького терминала, использовался этот способ.
-        </div>
-
-        <div class="code-block">
-            <span class="cmd">rm -f</span> .config
-            <span class="cmd">make defconfig</span>
-            <span class="comment"># После этой команды система собралась с настройками по умолчанию.</span>
-        </div>
-    </div>
-
-    <!-- ===== ШАГ 4 ===== -->
-    <div class="step">
-        <div class="step-title">
-            <span class="num">4</span> Запуск сборки
-        </div>
-        <div class="code-block">
-            <span class="cmd">make</span>
-        </div>
-    </div>
-
-    <!-- ===== ДОПОЛНИТЕЛЬНО ===== -->
-    <div class="extra-block">
-        <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 1rem;">🧠 Дополнительно (если понадобилось)</div>
-
-        <div style="margin-bottom: 1.2rem;">
-            <div style="color: #aaa; font-size: 0.95rem; margin-bottom: 0.3rem;">Если сборка прервалась (экран погас)</div>
-            <div class="code-block">
-                <span class="cmd">cd</span> ~/buildroot-2024.11.2
-                <span class="cmd">make</span>
+                <p>Пользователи: <code>Administrator</code> (пароль задаётся при provision), <code>testuser</code> (создаётся позже).</p>
             </div>
-        </div>
 
-        <div>
-            <div style="color: #aaa; font-size: 0.95rem; margin-bottom: 0.3rem;">Чтобы сборка не прерывалась (опционально)</div>
-            <div class="code-block">
-                <span class="cmd">nohup make ></span> build.log <span class="hl-red">2>&1</span> <span class="cmd">&</span>
-                <span class="cmd">tail -f</span> build.log
+            <!-- ===== ПОДГОТОВКА VIRTUALBOX ===== -->
+            <div class="section">
+                <div class="section-title">📦 Подготовка VirtualBox</div>
+
+                <p>На <strong>обеих</strong> виртуальных машинах:</p>
+                <ul>
+                    <li><strong>Сеть:</strong> Настройки → Сеть → Адаптер 1 → <strong>Внутренняя сеть</strong>, имя <code>adnet</code>.</li>
+                    <li><strong>Дисплей:</strong> Видеопамять <strong>128 МБ</strong>, контроллер <strong>VBoxSVGA</strong>, <strong>3D-ускорение</strong> включить.</li>
+                    <li><strong>Система:</strong> ОЗУ <strong>4096 МБ</strong>, <strong>2 ядра CPU</strong>.</li>
+                    <li><strong>Общий буфер обмена:</strong> Настройки → Общие → Дополнительно → <strong>Двусторонний</strong>.</li>
+                </ul>
+
+                <p><strong style="color: #ccffee;">Установка Guest Additions (если ещё не установлены):</strong></p>
+                <div class="command">В меню окна ВМ: Устройства → Подключить образ Дополнений гостевой ОС</div>
+                <div class="command">sudo apt update
+sudo apt install -y build-essential dkms linux-headers-$(uname -r)
+sudo mkdir -p /mnt/cdrom
+sudo mount /dev/sr0 /mnt/cdrom
+cd /mnt/cdrom
+sudo sh ./VBoxLinuxAdditions.run
+sudo reboot</div>
+
+                <div class="note">
+                    <strong>💡 Важно:</strong> во внутренней сети нет интернета. Все пакеты (<code>chrony</code>, <code>samba</code>, <code>winbind</code>, <code>krb5-*</code>, <code>dnsutils</code>, <code>smbclient</code>, <code>cifs-utils</code>, <code>samba-ad-dc</code>, <code>cmake</code>, <code>git</code>, <code>wget</code>) нужно установить <strong>заранее</strong>, пока машины в режиме NAT, либо временно переключать адаптер на NAT для установки.
+                </div>
             </div>
-        </div>
-    </div>
 
-</div>
+            <!-- ===== НАСТРОЙКА DC ===== -->
+            <div class="section">
+                <div class="section-title">🛡️ Настройка контроллера домена (DC)</div>
+
+                <p><strong style="color: #ccffee;">1. Имя хоста и статический IP</strong></p>
+                <div class="command">sudo hostnamectl set-hostname dc1.samdom.example.com
+ip a
+nmcli connection show</div>
+
+                <p>Найдите имя подключения (обычно <code>Wired connection 1</code>), затем:</p>
+                <div class="command">sudo nmcli con modify "Wired connection 1" \
+  ipv4.method manual \
+  ipv4.addresses 192.168.99.1/24 \
+  ipv4.gateway "" \
+  ipv4.dns "127.0.0.1"
+sudo nmcli con down "Wired connection 1"
+sudo nmcli con up "Wired connection 1"
+ip a show enp0s3</div>
+
+                <p><strong style="color: #ccffee;">2. /etc/hosts</strong></p>
+                <div class="command">sudo nano /etc/hosts</div>
+                <div class="config">127.0.0.1 localhost localhost.localdomain
+192.168.99.1 dc1.samdom.example.com dc1</div>
+
+                <p>Проверка:</p>
+                <div class="command">hostname
+host `hostname`
+ping -c 2 dc1.samdom.example.com</div>
+
+                <p><strong style="color: #ccffee;">3. DNS</strong></p>
+                <p>В Debian 12 с NetworkManager <code>systemd-resolved</code> отсутствует, поэтому отключать его не нужно. Проверьте <code>/etc/resolv.conf</code>:</p>
+                <div class="command">cat /etc/resolv.conf</div>
+                <div class="config">search samdom.example.com
+nameserver 127.0.0.1</div>
+                <p>Если нет — задайте DNS через <code>nmcli</code> (<code>ipv4.dns "127.0.0.1"</code>) и перезапустите подключение.</p>
+
+                <p><strong style="color: #ccffee;">4. Синхронизация времени (chrony)</strong></p>
+                <div class="command">sudo apt install -y chrony
+sudo nano /etc/chrony/chrony.conf</div>
+                <p>Добавьте в конец:</p>
+                <div class="config">local stratum 8
+allow 192.168.99.0/24</div>
+                <div class="command">sudo systemctl restart chrony</div>
+
+                <p><strong style="color: #ccffee;">5. Установка пакетов Samba</strong></p>
+                <div class="command">sudo apt install -y acl attr samba winbind libpam-winbind libnss-winbind \
+  krb5-config krb5-user dnsutils smbclient ldb-tools cifs-utils samba-ad-dc</div>
+
+                <p><strong style="color: #ccffee;">6. Остановка и маскировка стандартных служб</strong></p>
+                <div class="command">sudo systemctl stop smbd nmbd winbind
+sudo systemctl mask smbd nmbd winbind
+sudo rm /etc/samba/smb.conf</div>
+
+                <p><strong style="color: #ccffee;">7. Provision домена</strong></p>
+                <div class="command">sudo samba-tool domain provision --use-rfc2307 --interactive</div>
+
+                <table>
+                    <tr>
+                        <th>Вопрос</th>
+                        <th>Значение</th>
+                    </tr>
+                    <tr>
+                        <td>Realm</td>
+                        <td><code>SAMDOM.EXAMPLE.COM</code></td>
+                    </tr>
+                    <tr>
+                        <td>Domain</td>
+                        <td><code>SAMDOM</code></td>
+                    </tr>
+                    <tr>
+                        <td>Server Role</td>
+                        <td><code>dc</code></td>
+                    </tr>
+                    <tr>
+                        <td>DNS backend</td>
+                        <td><code>SAMBA_INTERNAL</code></td>
+                    </tr>
+                    <tr>
+                        <td>DNS forwarder IP</td>
+                        <td><code>none</code></td>
+                    </tr>
+                    <tr>
+                        <td>Administrator password</td>
+                        <td>сложный пароль (минимум 7 символов, 3 группы символов)</td>
+                    </tr>
+                </table>
+
+                <p><strong style="color: #ccffee;">8. Конфигурация Kerberos</strong></p>
+                <div class="command">sudo cp /var/lib/samba/private/krb5.conf /etc/krb5.conf</div>
+
+                <p><strong style="color: #ccffee;">9. Запуск AD DC</strong></p>
+                <div class="command">sudo systemctl unmask samba-ad-dc
+sudo systemctl enable samba-ad-dc
+sudo systemctl start samba-ad-dc
+sudo systemctl status samba-ad-dc</div>
+                <p>Должно быть <code>active (running)</code>.</p>
+
+                <p><strong style="color: #ccffee;">10. Проверка DNS и Kerberos</strong></p>
+                <div class="command">host -t SRV _kerberos._udp.samdom.example.com
+host -t SRV _ldap._tcp.samdom.example.com
+kinit administrator
+klist
+host dc1.samdom.example.com</div>
+
+                <div class="note">
+                    <strong>💡 Не запускайте на DC</strong> <code>smbd</code>, <code>nmbd</code>, <code>winbind</code> — они замаскированы намеренно. Не выполняйте на DC <code>wbinfo</code> и <code>getent passwd Administrator</code> — они предназначены для клиента.
+                </div>
+            </div>
+
+            <!-- ===== НАСТРОЙКА КЛИЕНТА ===== -->
+            <div class="section">
+                <div class="section-title">🖥️ Настройка клиента</div>
+
+                <p><strong style="color: #ccffee;">1. Имя хоста и статический IP</strong></p>
+                <div class="command">sudo hostnamectl set-hostname client1.samdom.example.com
+nmcli connection show
+sudo nmcli con modify "Wired connection 1" \
+  ipv4.method manual \
+  ipv4.addresses 192.168.99.2/24 \
+  ipv4.gateway "" \
+  ipv4.dns "192.168.99.1"
+sudo nmcli con down "Wired connection 1"
+sudo nmcli con up "Wired connection 1"
+ip a show enp0s3</div>
+
+                <p><strong style="color: #ccffee;">2. /etc/hosts</strong></p>
+                <div class="command">sudo nano /etc/hosts</div>
+                <div class="config">127.0.0.1 localhost localhost.localdomain
+192.168.99.2 client1.samdom.example.com client1
+192.168.99.1 dc1.samdom.example.com dc1</div>
+
+                <p><strong style="color: #ccffee;">3. DNS</strong></p>
+                <div class="command">cat /etc/resolv.conf</div>
+                <p>Должно быть <code>search samdom.example.com</code> и <code>nameserver 192.168.99.1</code>. Если нет — задайте через <code>nmcli</code> (<code>ipv4.dns "192.168.99.1" ipv4.ignore-auto-dns yes</code>) и перезапустите подключение.</p>
+
+                <div class="note">
+                    <strong>💡 На клиенте <code>systemd-resolved</code> отсутствует</strong> — это нормально. Команды <code>systemctl disable systemd-resolved</code> и <code>rm /etc/resolv.conf</code> не нужны.
+                </div>
+
+                <p><strong style="color: #ccffee;">4. Установка пакетов</strong></p>
+                <div class="command">sudo apt install -y samba winbind libpam-winbind libnss-winbind \
+  krb5-config krb5-user dnsutils smbclient cifs-utils chrony</div>
+
+                <p><strong style="color: #ccffee;">5. /etc/krb5.conf</strong></p>
+                <div class="command">sudo nano /etc/krb5.conf</div>
+                <div class="config">[libdefaults]
+    default_realm = SAMDOM.EXAMPLE.COM
+    dns_lookup_realm = false
+    dns_lookup_kdc = true</div>
+
+                <p><strong style="color: #ccffee;">6. /etc/samba/smb.conf</strong></p>
+                <div class="command">sudo nano /etc/samba/smb.conf</div>
+                <div class="config">[global]
+   workgroup = SAMDOM
+   realm = SAMDOM.EXAMPLE.COM
+   security = ADS
+   idmap config * : backend = tdb
+   idmap config * : range = 3000-7999
+   idmap config SAMDOM : backend = rid
+   idmap config SAMDOM : range = 10000-999999
+   winbind use default domain = yes
+   template shell = /bin/bash
+   template homedir = /home/%U</div>
+                <p>Строка <code>template homedir = /home/%U</code> добавлена, чтобы домашние каталоги создавались в <code>/home/testuser</code>, а не в <code>/home/SAMDOM/testuser</code>.</p>
+
+                <p><strong style="color: #ccffee;">7. Синхронизация времени</strong></p>
+                <div class="command">sudo nano /etc/chrony/chrony.conf</div>
+                <p>Добавьте:</p>
+                <div class="config">server 192.168.99.1 iburst</div>
+                <div class="command">sudo systemctl restart chrony
+chronyc sources</div>
+                <p>Должен появиться источник <code>^* dc1.samdom.example.com</code>.</p>
+
+                <p><strong style="color: #ccffee;">8. Проверка связи</strong></p>
+                <div class="command">ping -c 2 192.168.99.1
+ping -c 2 dc1.samdom.example.com
+host -t SRV _kerberos._udp.samdom.example.com</div>
+
+                <p><strong style="color: #ccffee;">9. Присоединение к домену</strong></p>
+                <div class="command">sudo net ads join -U Administrator</div>
+                <p>Введите пароль администратора. Ожидается:</p>
+                <div class="config">Using short domain name -- SAMDOM
+Joined 'CLIENT1' to dns domain 'samdom.example.com'</div>
+
+                <p><strong style="color: #ccffee;">10. Запуск служб</strong></p>
+                <div class="command">sudo systemctl enable smbd nmbd winbind
+sudo systemctl restart smbd nmbd winbind</div>
+                <div class="note">
+                    <strong>💡 Не запускайте <code>samba-ad-dc</code> на клиенте.</strong> Команда <code>systemctl stop samba-ad-dc</code> может выдать ошибку — игнорируйте.
+                </div>
+
+                <p><strong style="color: #ccffee;">11. Проверка winbind</strong></p>
+                <div class="command">sudo wbinfo -u
+sudo wbinfo -g
+getent passwd Administrator
+id Administrator</div>
+
+                <p><strong style="color: #ccffee;">12. Настройка nsswitch (если getent не находит пользователей)</strong></p>
+                <div class="command">grep -E 'passwd|group' /etc/nsswitch.conf</div>
+                <p>Должно быть:</p>
+                <div class="config">passwd:         files systemd winbind
+group:          files systemd winbind</div>
+                <p>Если <code>winbind</code> отсутствует — добавьте и перезапустите:</p>
+                <div class="command">sudo systemctl restart winbind</div>
+
+                <p><strong style="color: #ccffee;">13. Автоматическое создание домашних каталогов</strong></p>
+                <div class="command">sudo pam-auth-update --enable mkhomedir</div>
+            </div>
+
+            <!-- ===== ПОЛЬЗОВАТЕЛЬ И ПРОВЕРКА ===== -->
+            <div class="section">
+                <div class="section-title">👤 Создание доменного пользователя и проверка входа</div>
+
+                <p><strong style="color: #ccffee;">На DC</strong></p>
+                <div class="command">sudo samba-tool user create testuser</div>
+                <p>Пароль должен быть не короче 7 символов и содержать минимум 3 группы символов (например, <code>TestPass123!</code>).</p>
+
+                <p>Если нужен простой пароль для учебных целей, можно временно ослабить политику:</p>
+                <div class="command">sudo samba-tool domain passwordsettings set --complexity=off --min-pwd-length=1</div>
+                <p>После создания вернуть:</p>
+                <div class="command">sudo samba-tool domain passwordsettings set --complexity=on --min-pwd-length=7</div>
+
+                <p>Проверка списка пользователей:</p>
+                <div class="command">sudo samba-tool user list</div>
+
+                <p><strong style="color: #ccffee;">На клиенте</strong></p>
+                <div class="command">getent passwd testuser
+su - testuser</div>
+                <p>При первом входе должно появиться:</p>
+                <div class="config">Creating directory '/home/testuser'.</div>
+                <p>После входа проверьте:</p>
+                <div class="command">id
+pwd
+ls -la</div>
+            </div>
+
+            <!-- ===== ОФОРМЛЕНИЕ ===== -->
+            <div class="section">
+                <div class="section-title">🎨 Оформление (опционально)</div>
+
+                <p><strong style="color: #ccffee;">Fastfetch</strong></p>
+                <p>На обеих машинах (пока есть NAT/интернет):</p>
+                <div class="command">sudo apt install -y build-essential cmake git wget
+cd ~
+wget https://github.com/fastfetch-cli/fastfetch/archive/refs/tags/2.28.0.tar.gz
+tar -xzf 2.28.0.tar.gz
+cd fastfetch-2.28.0
+mkdir -p build && cd build
+cmake ..
+make -j$(nproc)</div>
+
+                <p>Конфигурация:</p>
+                <div class="command">mkdir -p ~/.config/fastfetch
+cat > ~/.config/fastfetch/config.jsonc << 'EOF'
+{
+    "logo": {
+        "source": "auto",
+        "padding": { "top": 1, "bottom": 1 }
+    },
+    "display": {
+        "separator": "  →  ",
+        "key": { "width": 15 }
+    },
+    "modules": [
+        "os", "host", "kernel", "uptime", "packages",
+        "shell", "terminal", "cpu", "gpu", "memory", "disk", "localip", "battery"
+    ]
+}
+EOF</div>
+
+                <p>Алиас в <code>~/.bashrc</code>:</p>
+                <div class="command">echo '
+# Fastfetch configuration
+alias fastfetch="~/fastfetch-2.28.0/build/fastfetch -c ~/.config/fastfetch/config.jsonc"
+export FASTFETCH_COLOR_KEYS="yellow"
+export FASTFETCH_COLOR_VALUES="green"
+export FASTFETCH_COLOR_TITLE="green"
+' >> ~/.bashrc
+source ~/.bashrc</div>
+
+                <p><strong style="color: #ccffee;">Отключение анимаций GNOME</strong></p>
+                <div class="command">gsettings set org.gnome.desktop.interface enable-animations false</div>
+            </div>
+
+            <!-- ===== ЭКСПОРТ OVA ===== -->
+            <div class="section">
+                <div class="section-title">📦 Экспорт готовой ВМ в OVA</div>
+                <ul>
+                    <li>Полностью <strong>выключить</strong> ВМ.</li>
+                    <li>VirtualBox → <strong>Файл → Экспорт конфигурации</strong>.</li>
+                    <li>Выбрать ВМ → формат <strong>OVF 1.0</strong> → файл с расширением <code>.ova</code> → политика MAC-адреса «Включать только MAC-адреса сетевого адаптера NAT» → манифест включить → ISO-образы <strong>не</strong> включать.</li>
+                    <li>Нажать «Готово».</li>
+                </ul>
+            </div>
+
+            <!-- ===== ОШИБКИ ===== -->
+            <div class="section">
+                <div class="section-title">🛠️ Частые ошибки и их причины</div>
+
+                <table>
+                    <tr>
+                        <th>Ошибка</th>
+                        <th>Причина</th>
+                        <th>Решение</th>
+                    </tr>
+                    <tr>
+                        <td><code>Unable to locate package ...</code></td>
+                        <td>Не добавлены репозитории или нет интернета</td>
+                        <td>Проверить <code>/etc/apt/sources.list</code>, временно переключить сеть на NAT</td>
+                    </tr>
+                    <tr>
+                        <td><code>Media change: please insert the disc...</code></td>
+                        <td>В <code>sources.list</code> остался <code>deb cdrom:</code></td>
+                        <td>Закомментировать строку <code>deb cdrom:</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>mount: wrong fs type...</code></td>
+                        <td>Опечатка <code>-ocremount</code> вместо <code>-o remount</code></td>
+                        <td>Вводить <code>mount -o remount,rw /</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>usermod: user ... is currently used by process</code></td>
+                        <td>Пользователь залогинен</td>
+                        <td>Выйти в tty (<code>Ctrl+Alt+F3</code>), <code>sudo pkill -u vboxuser</code>, затем <code>usermod</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>could not obtain winbind interface details</code> на DC</td>
+                        <td>На DC <code>winbind</code> замаскирован, его роль выполняет <code>samba-ad-dc</code></td>
+                        <td>Проверять <code>wbinfo</code> только на клиенте; на DC использовать <code>samba-tool</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>samba-ad-dc.service: Failed</code> после <code>systemctl stop</code></td>
+                        <td>Служба была вручную остановлена</td>
+                        <td><code>sudo systemctl start samba-ad-dc</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>Constraint violation ... password is too short</code></td>
+                        <td>Пароль короче 7 символов</td>
+                        <td>Задать сложный пароль или ослабить политику</td>
+                    </tr>
+                    <tr>
+                        <td><code>cannot change directory to /home/SAMDOM/testuser</code></td>
+                        <td>Не задан <code>template homedir</code></td>
+                        <td>Добавить <code>template homedir = /home/%U</code> в <code>smb.conf</code> и перезапустить <code>smbd winbind</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>Permission denied</code> при <code>ls</code> в <code>/home/vboxuser</code></td>
+                        <td>Доменный пользователь не имеет прав на чужой каталог</td>
+                        <td>Это нормально; после настройки <code>template homedir</code> и <code>mkhomedir</code> пользователь получает свой каталог</td>
+                    </tr>
+                    <tr>
+                        <td><code>systemd-resolved.service does not exist</code></td>
+                        <td>В Debian 12 с NetworkManager его нет</td>
+                        <td>Ничего не делать, проверить <code>/etc/resolv.conf</code></td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- ===== ИТОГ ===== -->
+            <div class="section">
+                <div class="section-title">✅ Итог</div>
+                <div class="success">
+                    После выполнения шагов контроллер домена <code>dc1</code> работает, клиент <code>client1</code> присоединён к домену <code>SAMDOM.EXAMPLE.COM</code>, доменный пользователь <code>testuser</code> успешно аутентифицируется и получает домашний каталог <code>/home/testuser</code>.
+                </div>
+            </div>
+
+        </div><!-- /content -->
+
+        <!-- ===== ФУТЕР ===== -->
+        <footer class="footer">
+            <p>
+                <span class="highlight">KodeDC</span> — платформа нового поколения
+            </p>
+            <p style="margin-top: 0.4rem; color: #334155;">
+                © Дмитрий Викторов, 2026
+            </p>
+        </footer>
+
+    </div><!-- /container -->
+
+    <a href="#" class="back-to-top" onclick="window.scrollTo({top:0,behavior:'smooth'}); return false;">↑</a>
 
 </body>
+
 </html>
